@@ -1,0 +1,121 @@
+seed: 16
+output_dir: /kaggle/working/runs/seed-16
+steering: wired
+masks:
+  from_chromosome: null
+  dataset:
+    samples_per_scenario: 1000
+    val_fraction: 0.2
+  autoencoder:
+    checkpoint: artifacts/autoencoder.pt
+    latent_dim: 50
+    hidden_dim: 256
+    learning_rate: 0.00015
+    weight_decay: 0.0
+    batch_size: 512
+    n_epochs: 1500
+  clustering:
+    features: autoencoder
+    algorithm: kmeans
+    n_clusters: 4
+    n_components: 3
+    distance_threshold: null
+  optimization:
+    n_iter: 250
+    learning_rate: 0.05
+    refinement_rounds: 10
+  schedule:
+    rounds: 30
+    n_iter: 40
+    learning_rate: 0.01
+imitation:
+  controller_init: example
+  scenarios: null
+  n_runs: 100
+  horizon_start: 1
+  horizon_stop: 500
+  horizon_step: 1
+  n_iter: 100
+  learning_rate: 0.002
+  buffer_size: null
+  batch_size: null
+  radius_factors: {}
+  heading_offsets: {}
+  arc_points: 200
+  lookahead: 5
+offsets:
+  rounds: 2
+  candidates:
+  - -16.0
+  - -15.0
+  - -14.0
+  - -13.0
+  - -12.0
+  - -11.0
+  - -10.0
+  - -9.0
+  - -8.0
+  - -7.0
+  - -6.0
+  - -5.0
+  - -4.0
+  - -3.0
+  - -2.0
+  - -1.0
+  - 0.0
+  - 1.0
+  - 2.0
+  - 3.0
+  - 4.0
+  - 5.0
+  - 6.0
+  - 7.0
+  - 8.0
+  - 9.0
+  - 10.0
+  - 11.0
+  - 12.0
+  - 13.0
+  - 14.0
+  - 15.0
+  - 16.0
+switching:
+  rounds: 32
+  oracle_shares:
+  - 1.0
+  - 0.7
+  - 0.4
+  n_iter: 1500
+  batch_size: 256
+  learning_rate: 0.001
+  max_weight: 5.0
+  steering_weight: 10.0
+  steering_buffer: 50000
+sweep:
+  scenarios:
+  - 16
+  - 19
+  radius_factors:
+  - null
+  - 1.0
+  - 1.5
+  - 2.0
+  - 2.5
+  - 3.0
+  - 3.5
+  - 4.0
+  - 4.5
+  - 5.0
+  - 5.5
+  - 6.0
+  - 6.5
+  - 7.0
+  - 7.5
+  - 8.0
+  - 8.5
+  - 9.0
+  - 9.5
+submission:
+  name: morphing-rovers
+  description: Masks refined on the fastest switching schedule, wired steering with
+    a heading offset per scenario, switching by imitation learning.
