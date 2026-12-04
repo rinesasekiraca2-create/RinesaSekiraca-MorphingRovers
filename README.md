@@ -10,11 +10,13 @@ Official links: [challenge description](https://optimize.esa.int/challenge/spoc-
 
 ## Results
 
-I ran **19 Kaggle experiments** using seeds **1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 14, 15, 16, 18, 19, 20, 22, 23, and 24**. The best result was **seed 16**, with fitness **1.6694** averaged over the 30 scenarios (lower is better).
+I ran **19 Kaggle experiments**. The best result was **seed 16**, with fitness **1.6694** averaged over the 30 scenarios (lower is better).
 
 | Seed | Fitness | Note |
 | --- | ---: | --- |
 | 16 | **1.6694** | Best result among the 19 Kaggle runs |
+
+![Fitness across the 19 Kaggle seed experiments](images/fitness_by_seed.png)
 
 For reference, the best score on the public leaderboard is 1.856 (checked in December 2026). Fitness values above
 are computed locally with the official evaluation code; a value only appears on the leaderboard once the chromosome
