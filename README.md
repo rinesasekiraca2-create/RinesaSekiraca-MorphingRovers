@@ -19,13 +19,11 @@ I ran **19 Kaggle experiments**. The best result was **seed 16**, with fitness *
 ![Fitness across the 19 Kaggle seed experiments](images/fitness_by_seed.png)
 
 For reference, the best score on the public leaderboard is 1.856 (checked in December 2026). Fitness values above
-are computed locally with the official evaluation code; a value only appears on the leaderboard once the chromosome
-is submitted on the platform.
-
+are computed locally with the official evaluation code; 
 ### Runs on Kaggle
 
 The full optimisation was run on [Kaggle](https://www.kaggle.com) with [`configs/default.yml`](configs/default.yml)
-and the command-line override `switching.rounds=32` for **19 experiments** with the seeds listed above, each seed changing the random
+and the command-line override `switching.rounds=32` for **19 experiments** with the seeds shown in the chart above, each seed changing the random
 initialisation of the whole pipeline (clustering, mask fitting and network training). Results vary noticeably from
 seed to seed, so running several seeds and keeping the best one is part of the method. The best run was
 **seed 16, with a fitness of 1.6694**. A single seed is reproduced with:
@@ -63,9 +61,6 @@ A solution is one decision vector (chromosome) of **19133 values**:
   NumPy 1.x versions the official code was written for.
 - The maps, `coordinates.txt` and `example_rover.npy` in `src/morphing_rovers/data` are byte-identical to the
   official files of the challenge.
-- `morphing-rovers submit` checks the length, bounds and integer values of a chromosome before writing it in the
-  format of the official submission helper (`challenge: spoc-2-morphing-rovers`, `problem: morphing-rovers`).
-- The saved result from seed 16 respects the challenge bounds.
 
 ## Method
 
@@ -120,15 +115,6 @@ With [just](https://just.systems), `just solve` runs the same optimisation and c
 at the root of the repository (extra arguments go to the command line, e.g. `just solve -s seed=16`).
 `just export` writes `solution.json` from the best chromosome saved so far, which also works on an interrupted run.
 
-Other commands:
-
-```bash
-uv run morphing-rovers evaluate artifacts/seed-16/best_chromosome.npy [--scenarios 0 5] [--plot]
-uv run morphing-rovers submit runs/seed16/best_chromosome.npy -o submission.json --name my-submission
-# fitness of single scenarios on each arc of the config's `sweep` section, driven by the fastest switching
-# schedule, to choose `imitation.radius_factors`
-uv run morphing-rovers sweep -c configs/default.yml -s sweep.scenarios=null
-```
 
 
 ## Code layout
@@ -141,7 +127,7 @@ uv run morphing-rovers sweep -c configs/default.yml -s sweep.scenarios=null
 | `routes.py` | Routes driven by the rover, fast simulation along them, fastest switching schedule and offset search |
 | `experts.py`, `imitation.py` | Expert steering (straight line, arc, heading offset) and imitation learning of both network outputs |
 | `pipeline.py`, `config.py`, `cli.py` | End-to-end optimisation, its configuration and the command line |
-| `submission.py` | Submission file for the ESA optimise platform |
+
 
 ## Tests
 
