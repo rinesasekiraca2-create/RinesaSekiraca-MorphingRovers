@@ -130,7 +130,6 @@ uv run morphing-rovers submit runs/seed16/best_chromosome.npy -o submission.json
 uv run morphing-rovers sweep -c configs/default.yml -s sweep.scenarios=null
 ```
 
-The submission file is then uploaded on [optimize.esa.int/submit](https://optimize.esa.int/submit).
 
 ## Code layout
 
