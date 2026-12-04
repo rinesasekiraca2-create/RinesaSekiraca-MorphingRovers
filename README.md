@@ -19,7 +19,8 @@ I ran **19 Kaggle experiments**. The best result was **seed 16**, with fitness *
 ![Fitness across the 19 Kaggle seed experiments](images/fitness_by_seed.png)
 
 For reference, the best score on the public leaderboard is 1.856 (checked in December 2026). Fitness values above
-are computed locally with the official evaluation code; 
+are computed locally with the official evaluation code.
+
 ### Runs on Kaggle
 
 The full optimisation was run on [Kaggle](https://www.kaggle.com) with [`configs/default.yml`](configs/default.yml)
@@ -93,7 +94,7 @@ metaheuristic. It runs in 4 stages, all configured by one file ([`configs/defaul
    cost-sensitive logistic loss) to the decisions met in its own rollouts, each weighted by the steps at stake.
 
 The run writes `config.yml`, `heading_offsets.json`, `masks.npy`, `switching.csv` (and `history.csv` with
-`steering: learned`), `best_chromosome.npy` and `submission.json` to `output_dir`.
+`steering: learned`), `best_chromosome.npy` to `output_dir`.
 
 ## Set-up
 
