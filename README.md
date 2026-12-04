@@ -152,10 +152,16 @@ uv run pytest                 # ~1.5 min
 uv run pytest -m "not slow"   # skips the full 30-scenario evaluations
 ```
 
-## Rovers' optimized masks (fitness 1.6783):
+## Rovers' optimized masks (seed 16, fitness 1.6694):
 
 ![ESA Morphing Rovers](images/rovers_masks.png)
 
-## Trajectories for the 30 scenarios (fitness 1.6783):
+## Trajectories for the 30 scenarios (seed 16, fitness 1.6694):
 
 ![ESA Morphing Rovers](images/trajectories.png)
+
+## Fitness comparison across seeds
+
+Each point shows a chromosome's average fitness across the 30 scenarios. Lower is better. Among the 19 downloaded chromosomes evaluated, seed 16 achieved the best fitness: **1.6694**.
+
+![Final fitness by seed](images/fitness_by_seed.png)
