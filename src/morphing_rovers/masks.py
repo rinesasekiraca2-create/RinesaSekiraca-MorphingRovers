@@ -110,27 +110,22 @@ def fit_mask(views: torch.Tensor, mask: torch.Tensor, cfg: MaskOptimizationConfi
 
 
 def fit_masks_to_schedule(
-    masks: np.ndarray,
-    views: torch.Tensor,
-    assignment: torch.Tensor,
-    weights: torch.Tensor,
-    n_iter: int,
-    learning_rate: float,
+    masks: np.ndarray, views: torch.Tensor, modes: torch.Tensor, weights: torch.Tensor, n_iter: int, learning_rate: float
 ) -> np.ndarray:
-    """Fit each mask to the terrain it is scheduled to drive, weighting scenarios equally."""
-    masks_t = torch.as_tensor(masks, dtype=torch.float32).clone().requires_grad_(True)
-    assignment = assignment.to(dtype=torch.long)
-    weights = weights.to(dtype=torch.float32)
-    if views.shape[0] == 0 or assignment.shape[0] != views.shape[0]:
-        raise ValueError("Schedule fitting needs one assigned mode for every non-empty terrain view.")
-    optimiser = torch.optim.Adam([masks_t], lr=learning_rate)
+    """Adam descent on the time spent on `views`, each driven in its mode of `modes`.
+
+    The time to drive over a stretch of terrain is proportional to 1 / velocity, hence the objective: unlike the
+    mean velocity, it is dominated by the terrain where the rover crawls. `weights` give the share of each view in
+    the fitness.
+    """
+    masks = torch.tensor(masks, dtype=torch.float32, requires_grad=True)
+    optimiser = torch.optim.Adam([masks], learning_rate)
     for _ in range(n_iter):
-        selected = masks_t[assignment]
-        loss = -(velocity(selected, views) * weights).sum()
+        loss = (weights / velocity(masks[modes], views)).sum()
         optimiser.zero_grad()
         loss.backward()
         optimiser.step()
-    return masks_t.detach().numpy()
+    return masks.detach().numpy()
 
 
 def optimize_masks(views: np.ndarray, labels: np.ndarray, cfg: MaskOptimizationConfig, seed: int) -> np.ndarray:

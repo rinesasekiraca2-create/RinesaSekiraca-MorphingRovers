@@ -15,7 +15,7 @@ import torch
 
 from morphing_rovers.chromosome import assemble, split
 from morphing_rovers.config import ScheduleConfig
-from morphing_rovers.experts import Expert, make_expert
+from morphing_rovers.experts import Expert
 from morphing_rovers.masks import fit_masks_to_schedule, velocity
 from morphing_rovers.udp import (
     DELTA_TIME,
@@ -261,43 +261,6 @@ def search_offsets(
         logger.info("scenario %d: heading offset %+.1f, fitness %.4f (straight %.4f)", scenario, offsets[scenario],
                     min(fitness), fitness[candidates.index(0.0)] if 0.0 in candidates else float("nan"))
     return offsets
-
-
-def search_experts(
-    udp: morphing_rover_UDP,
-    masks: np.ndarray,
-    experts: dict[int, Expert],
-    radius_factors: list[float | None],
-    offsets_degrees: list[float],
-    arc_points: int,
-) -> tuple[dict[int, Expert], dict[int, Route], dict[int, dict[str, float | None]]]:
-    """Search straight and curved expert routes, with a small heading correction, per scenario."""
-    selected, routes, choices = {}, {}, {}
-    for scenario, base in experts.items():
-        best_fitness, straight_fitness = float("inf"), float("inf")
-        best_expert, best_route, best_radius, best_offset = base, None, None, 0.0
-        for radius in radius_factors:
-            template = make_expert(scenario, radius, arc_points, base.lookahead)
-            for offset in offsets_degrees:
-                candidate = Expert(template.waypoints, template.lookahead, offset)
-                route = trace_routes(udp, masks, {scenario: candidate})[scenario]
-                velocities = route.velocities(masks)
-                fitness = drive(route, velocities, SwitchOracle(route, velocities))[0]
-                if radius is None and offset == 0:
-                    straight_fitness = fitness
-                if fitness < best_fitness:
-                    best_fitness, best_expert, best_route = fitness, candidate, route
-                    best_radius, best_offset = radius, offset
-        selected[scenario], routes[scenario] = best_expert, best_route
-        choices[scenario] = {
-            "radius_factor": best_radius,
-            "offset_degrees": best_offset,
-            "fitness": best_fitness,
-            "straight_fitness": straight_fitness,
-        }
-        logger.info("scenario %d: route radius %s, offset %+.1f, fitness %.4f (straight %.4f)",
-                    scenario, best_radius, best_offset, best_fitness, straight_fitness)
-    return selected, routes, choices
 
 
 def refine_masks(masks: np.ndarray, routes: dict[int, Route], cfg: ScheduleConfig) -> np.ndarray:
