@@ -1,167 +1,146 @@
-# ESA Morphing Rovers optimisation challenge (SpOC 2)
+# Morphing Rovers – ESA Space Optimisation Competition (SpOC 2)
 
-Solution to the **Morphing Rovers** problem of ESA's Space Optimisation Competition 2
-([challenge page](https://optimize.esa.int/challenge/spoc-2-morphing-rovers/About),
-[problem page and leaderboard](https://optimize.esa.int/challenge/spoc-2-morphing-rovers/p/morphing-rovers),
-[official repository](https://github.com/esa/SpOC2)), organised by ESA's Advanced Concepts Team for GECCO 2023.
+This project solves the **Morphing Rovers** problem of ESA's Space Optimisation Competition 2 (GECCO 2023): design a
+rover that can change its shape and the neural network that drives it, so that it reaches 30 samples on Mars-like
+terrain as fast as possible.
 
-This project builds on the solution of team ML Actonauts, which finished 2nd overall in the competition with a
-submitted fitness of 2.0211.
+**Best result: fitness 1.6691** (lower is better), obtained with seed 16 out of 24 seeds run on Kaggle.
 
-## Results
+Official links: [challenge description](https://optimize.esa.int/challenge/spoc-2-morphing-rovers/About) ·
+[problem page and leaderboard](https://optimize.esa.int/challenge/spoc-2-morphing-rovers/p/morphing-rovers) ·
+[official repository](https://github.com/esa/SpOC2)
 
-**Best fitness: 1.6691** (seed 16), averaged over the 30 scenarios (lower is better).
+The project builds on the solution of team ML Actonauts, 2nd overall in the competition (fitness 2.0211).
 
-| Chromosome | Fitness | Notes |
+---
+
+## 1. The problem in short
+
+- There are **6 maps** (height maps of Mars) with **5 scenarios each**, so **30 scenarios**. In each scenario a rover
+  lands at a fixed point and must reach a sample within **500 time steps**.
+- The rover has **4 forms**. Each form is an 11×11 mask: the better the mask matches the terrain under the rover,
+  the faster the rover moves.
+- A **neural network** drives the rover. At each step it sees the terrain around it (89×89 pixels) and its own state,
+  and decides **where to turn** and **when to change form**. After a change of form, the rover must keep that form
+  for a few steps (cooldown).
+- **Fitness** of one scenario: `T / T_min × (1 + d / d0)`, where `T` is the time the rover needed, `T_min` the time
+  of a straight line at full speed, `d` the distance left to the sample at the end and `d0` the starting distance.
+  The final score is the **average over the 30 scenarios**. A perfect rover would score 1; **lower is better**.
+
+A solution is a single vector (chromosome) of **19133 numbers**:
+
+| Part | Size | Allowed values |
 | --- | --- | --- |
-| seed 16, default config (Kaggle) | **1.6691** | best of the 24 seeds run on Kaggle |
-| `artifacts/chromosomes/chromosome_1.6783.npy` | 1.6783 | best of 3 earlier seeds of the default config (1.6783, 1.6818, 1.6886), 28/30 samples reached |
-| `artifacts/chromosomes/chromosome_2.0211.npy` | 2.0211 | solution submitted during the competition |
-| `artifacts/chromosomes/chromosome_2.0469.npy` | 2.0469 | always-switching variant |
+| 4 form masks (11×11 each) | 484 | -100 to 100 (centre of each mask: 1e-16 to 100) |
+| Network biases | 146 | -100 to 100 |
+| Network weights | 18496 | -100 to 100 |
+| Network settings (2 pooling types, 5 activation types) | 7 | integers |
 
-For reference, the best score on the public leaderboard is 1.856 (checked in December 2026). Fitness values above
-are computed locally with the official evaluation code; a value only appears on the leaderboard once the chromosome
-is submitted on the platform.
+---
 
-### Runs on Kaggle
+## 2. Results
 
-The full optimisation was run on [Kaggle](https://www.kaggle.com) with the default configuration
-([`configs/default.yml`](configs/default.yml)) for **24 different seeds**, each seed changing the random
-initialisation of the whole pipeline (clustering, mask fitting and network training). Results vary noticeably from
-seed to seed, so running several seeds and keeping the best one is part of the method. The best run was
-**seed 16, with a fitness of 1.6691**. A single seed is reproduced with:
+| Run | Fitness | Notes |
+| --- | --- | --- |
+| **Seed 16, default configuration (Kaggle)** | **1.6691** | best of 24 seeds |
+| `artifacts/chromosomes/chromosome_1.6783.npy` | 1.6783 | best of 3 earlier seeds, 28 of 30 samples reached |
+| `artifacts/chromosomes/chromosome_2.0469.npy` | 2.0469 | rover that changes form at every possible step |
+| `artifacts/chromosomes/chromosome_2.0211.npy` | 2.0211 | original solution of team ML Actonauts |
+
+All fitness values are computed with the official evaluation code. For comparison, the best score on the public
+leaderboard is 1.856 (December 2026).
+
+### Experiments on Kaggle
+
+The whole pipeline was run on [Kaggle](https://www.kaggle.com) with the default configuration
+([`configs/default.yml`](configs/default.yml)) for **24 different seeds**. The seed changes every random choice of the
+pipeline (clustering, mask fitting, network training), and the results differ quite a lot from one seed to another,
+so trying many seeds and keeping the best one pays off. The best run was **seed 16 with a fitness of 1.6691**.
+
+To run a given seed:
 
 ```bash
 uv run morphing-rovers run -c configs/default.yml -s seed=16 -s output_dir=runs/seed16
 ```
 
-## The challenge
+---
 
-30 samples are spread over 6 Mars-like height maps (5 per map). For each sample, a rover lands at a fixed site and
-has 500 time steps to reach it. The rover can morph between 4 forms; its speed at each step depends on how well the
-active form matches the 11×11 patch of terrain under it. A neural network, which sees an 89×89 view of the terrain
-around the rover, its state and its own previous hidden activity, decides at each step how to turn (at most π/4) and
-when to morph. A morph always picks the best form for the current terrain and locks it for a cooldown.
+## 3. How the solution works
 
-The fitness of a scenario is `T / T_min · (1 + d / d_0)`, where `T` is the time taken, `T_min` the time of a straight
-line at maximum speed, `d` the final distance to the sample (0 once within 6 pixels) and `d_0` the initial distance.
-Leaving the map or running out of time gives the maximum time. The score is the mean over the 30 scenarios.
+The optimisation uses gradient descent (Adam), dynamic programming and imitation learning. It runs in 4 steps:
 
-A solution is one decision vector (chromosome) of **19133 values**:
+1. **Design the 4 forms (masks).** Terrain patches along the way from each landing site to its sample are collected,
+   compressed with a convolutional autoencoder and PCA, and split into 4 groups with K-Means. For each group, a mask
+   is optimised with Adam to be as fast as possible on that kind of terrain. The masks are then refined on the real
+   routes of the rover, to minimise the total travel time.
+2. **Choose the direction in each scenario.** Driving straight at the sample is not always the fastest. For each
+   scenario, angles from -16° to +16° away from the sample are tried (grid search) and the fastest one is kept.
+3. **Steering.** The steering is built directly into the network weights (no training needed): the network turns
+   towards the sample with the chosen angle. The network recognises each scenario from its first view of the terrain
+   and stores the right angle in its memory (the weights are computed with least squares).
+4. **When to change form.** Dynamic programming finds, for each route, the best moments to change form. The network
+   then learns to copy these decisions (imitation learning, DAgger), with more weight on the decisions that save the
+   most time.
 
-| Part | Size | Bounds |
-| --- | --- | --- |
-| 4 form masks, 11×11 each | 484 | [-100, 100], the centre of each mask in [1e-16, 100] |
-| Network biases | 146 | [-100, 100] |
-| Network weights | 18496 | [-100, 100] |
-| Pooling types p1, p2 and activation types a1–a5 | 7 | integers: p in {0, 1}, a1–a4 in 0–6, a5 in 0–4 |
+### Checked against the official challenge
 
-### Compliance with the challenge requirements
+- `src/morphing_rovers/udp.py` gives the same simulation and fitness as the official evaluation code (the changes
+  are only code style and helpers, listed at the top of the file).
+- The maps, `coordinates.txt` and `example_rover.npy` are byte-identical to the official files.
+- All chromosomes in `artifacts/chromosomes` respect the size and value limits of the challenge.
 
-- `src/morphing_rovers/udp.py` runs the same simulation and fitness as the official evaluation code: the differences
-  are code style, loading the data from the package, evaluating a subset of the scenarios, and a hook to record the
-  rover state (listed at the top of the file). The rover orientation is accumulated in double precision as with the
-  NumPy 1.x versions the official code was written for.
-- The maps, `coordinates.txt` and `example_rover.npy` in `src/morphing_rovers/data` are byte-identical to the
-  official files of the challenge.
-- `morphing-rovers submit` checks the length, bounds and integer values of a chromosome before writing it in the
-  format of the official submission helper (`challenge: spoc-2-morphing-rovers`, `problem: morphing-rovers`).
-- All the chromosomes of `artifacts/chromosomes` are within the bounds of the challenge.
+---
 
-## Method
+## 4. Getting started
 
-The optimisation is gradient based (Adam) and relies on dynamic programming and imitation learning rather than on a
-metaheuristic. It runs in 4 stages, all configured by one file ([`configs/default.yml`](configs/default.yml)):
-
-1. **Masks of the 4 rover forms.** The terrain patches a rover drives over when heading straight for its sample are
-   encoded by a convolutional autoencoder (a pretrained one is in `artifacts/autoencoder.pt`), reduced with PCA and
-   clustered with K-Means (Gaussian mixture and agglomerative clustering are available too). One mask is fitted per
-   cluster by gradient ascent (Adam) on the velocity function, then the masks are refined by reassigning each patch
-   to its fastest mask and refitting them. They are then refined on the routes of the rover, by alternating the
-   fastest switching schedule and an Adam descent on the time spent in each mode (the mean of 1 / velocity, each
-   scenario counting the same). Set `masks.from_chromosome` to reuse the masks of an existing chromosome instead.
-2. **Heading offsets.** Heading straight for the sample is not the fastest way there: a rover keeping a constant
-   angle from the sample spirals into it, over a different terrain. The best angle of each scenario (-16° to 16°) is
-   found by grid search on the fastest switching schedule of each candidate, alternating with the refinement of the
-   masks (`offsets` section). Candidates leaving the map are scored like the simulator scores them, which rules them
-   out.
-3. **Steering.** Heading for the sample is a linear function of an input of the network, so by default it is wired
-   into the network, on a hidden channel kept apart from training (`steering: wired`). The offsets are wired too:
-   the first view tells the scenario apart, and a code solved in closed form from it (least squares with a
-   pseudo-inverse) is latched in the recurrent channel. With `steering: learned`, the network imitates experts
-   instead: the rover drives with its current network while an expert gives the steering it should have taken,
-   heading for the sample or following an arc for the scenarios listed in `imitation.radius_factors`, on an
-   increasing number of simulation steps per scenario. Arcs need learned steering, as following them is not a
-   function a wired network can compute.
-4. **Switching.** A rover can only morph into the best form for the terrain under it, and doing so locks that form
-   for 9 steps, which may not be worth it depending on the terrain ahead. Dynamic programming over each route gives
-   the fastest schedule, and the switch output of the network imitates it, DAgger-style: it is fitted (Adam,
-   cost-sensitive logistic loss) to the decisions met in its own rollouts, each weighted by the steps at stake.
-
-The run writes `config.yml`, `heading_offsets.json`, `masks.npy`, `switching.csv` (and `history.csv` with
-`steering: learned`), `best_chromosome.npy` and `submission.json` to `output_dir`.
-
-## Set-up
-
-Dependencies are managed with [uv](https://docs.astral.sh/uv/) (Python 3.10 or above):
+Requirements: Python 3.10 or above and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync
+uv sync                                                   # install the dependencies
+uv run morphing-rovers run -c configs/default.yml         # run the whole optimisation
+uv run morphing-rovers evaluate artifacts/chromosomes/chromosome_1.6783.npy --plot   # score a chromosome
 ```
 
-## Usage
+- Any setting of [`configs/default.yml`](configs/default.yml) can be changed from the command line with `-s`,
+  e.g. `-s seed=16` or `-s output_dir=runs/test`.
+- `evaluate` also accepts `--scenarios 0 5` to score only some scenarios.
+- A run saves its results in `output_dir` (by default `runs/default`): the configuration used, the masks, the chosen
+  angles, the training history and `best_chromosome.npy`.
+- With [just](https://just.systems): `just solve` runs the optimisation and `just export` evaluates the best
+  chromosome saved so far (also works on an interrupted run).
+
+Tests:
 
 ```bash
-uv run morphing-rovers run -c configs/default.yml
-# any value can be overridden from the command line
-uv run morphing-rovers run -c configs/default.yml -s seed=16 -s output_dir=runs/seed16
+uv run pytest                 # all tests, ~1.5 min
+uv run pytest -m "not slow"   # skip the full 30-scenario evaluations
 ```
 
-With [just](https://just.systems), `just solve` runs the same optimisation and copies the result to `solution.json`
-at the root of the repository (extra arguments go to the command line, e.g. `just solve -s seed=16`).
-`just export` writes `solution.json` from the best chromosome saved so far, which also works on an interrupted run.
+---
 
-Other commands:
+## 5. Project structure
 
-```bash
-uv run morphing-rovers evaluate artifacts/chromosomes/chromosome_1.6783.npy [--scenarios 0 5] [--plot]
-uv run morphing-rovers submit runs/seed16/best_chromosome.npy -o submission.json --name my-submission
-# fitness of single scenarios on each arc of the config's `sweep` section, driven by the fastest switching
-# schedule, to choose `imitation.radius_factors`
-uv run morphing-rovers sweep -c configs/default.yml -s sweep.scenarios=null
-```
-
-The submission file is then uploaded on [optimize.esa.int/submit](https://optimize.esa.int/submit).
-
-## Code layout
-
-| Module | Content |
+| Path | Content |
 | --- | --- |
-| `udp.py` | Challenge simulation and fitness, identical in behaviour to the official evaluation code |
-| `chromosome.py` | Split, assemble, save and load chromosomes, wired steering and heading offsets |
-| `masks.py`, `autoencoder.py` | Mode views along the straight paths, autoencoder, clustering, mask fitting |
-| `routes.py` | Routes driven by the rover, fast simulation along them, fastest switching schedule and offset search |
-| `experts.py`, `imitation.py` | Expert steering (straight line, arc, heading offset) and imitation learning of both network outputs |
-| `pipeline.py`, `config.py`, `cli.py` | End-to-end optimisation, its configuration and the command line |
-| `submission.py` | Submission file for the ESA optimise platform |
+| `configs/default.yml` | All the settings of the optimisation |
+| `src/morphing_rovers/udp.py` | Simulation and fitness of the challenge |
+| `src/morphing_rovers/masks.py`, `autoencoder.py` | Step 1: terrain patches, autoencoder, clustering, mask fitting |
+| `src/morphing_rovers/routes.py` | Step 2 and 4: rover routes, angle search, best moments to change form |
+| `src/morphing_rovers/chromosome.py` | Step 3: reading and writing chromosomes, steering built into the network |
+| `src/morphing_rovers/experts.py`, `imitation.py` | Step 4: imitation learning of the network |
+| `src/morphing_rovers/pipeline.py`, `config.py`, `cli.py` | Full pipeline, configuration and command line |
+| `src/morphing_rovers/data/` | Official maps and coordinates |
+| `artifacts/` | Pretrained autoencoder and saved chromosomes |
+| `tests/` | Tests |
 
-## Tests
+---
 
-```bash
-uv run pytest                 # ~1.5 min
-uv run pytest -m "not slow"   # skips the full 30-scenario evaluations
-```
+## 6. Figures (fitness 1.6783)
 
-## Rovers' optimized masks (seed 16, fitness 1.6694):
+The 4 optimised rover forms:
 
-![ESA Morphing Rovers](images/rovers_masks.png)
+![Rover forms](images/rovers_masks.png)
 
-## Trajectories for the 30 scenarios (seed 16, fitness 1.6694):
+Rover trajectories in the 30 scenarios:
 
-![ESA Morphing Rovers](images/trajectories.png)
-
-## Fitness comparison across seeds
-
-Each point shows a chromosome's average fitness across the 30 scenarios. Lower is better. Among the 19 downloaded chromosomes evaluated, seed 16 achieved the best fitness: **1.6694**.
-
-![Final fitness by seed](images/fitness_by_seed.png)
+![Trajectories](images/trajectories.png)
