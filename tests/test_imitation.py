@@ -73,8 +73,8 @@ def test_fit_with_a_batch_larger_than_the_dataset_uses_all_the_samples(udp, rove
         fit(rover.Control, samples, n_iter=1, learning_rate=0.0))
 
 
-def test_train_controller_returns_the_best_chromosome(udp, artifacts, tmp_path):
-    chromosome = always_switch(load_chromosome(artifacts / "chromosomes" / "chromosome_2.0469.npy"))
+def test_train_controller_returns_the_best_chromosome(udp, solution, tmp_path):
+    chromosome = always_switch(solution)
     cfg = ImitationConfig(scenarios=[19, 21], n_runs=2, horizon_start=1, horizon_stop=3, horizon_step=2, n_iter=5,
                           radius_factors={21: 2.0}, buffer_size=7)
     best, best_fitness = train_controller(udp, chromosome, cfg, output_dir=tmp_path)

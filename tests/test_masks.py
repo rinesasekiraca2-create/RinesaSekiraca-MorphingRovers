@@ -88,8 +88,8 @@ def test_refinement_increases_the_velocity_and_orders_masks_by_use():
     assert torch.all(use[:-1] >= use[1:])
 
 
-def test_build_masks_from_chromosome(udp, solution, artifacts, tmp_path):
-    cfg = MasksConfig(from_chromosome=str(artifacts / "chromosomes" / "chromosome_2.0211.npy"))
+def test_build_masks_from_chromosome(udp, solution, solution_path, tmp_path):
+    cfg = MasksConfig(from_chromosome=str(solution_path))
     np.testing.assert_array_equal(build_masks(cfg, udp.env, 0, tmp_path), split(solution)[0])
 
 
@@ -103,5 +103,5 @@ def test_build_masks_with_the_autoencoder(udp, artifacts, tmp_path):
     refined = mean_best_velocity(masks, views)
     cfg.optimization.refinement_rounds = 0
     assert refined > mean_best_velocity(build_masks(cfg, udp.env, 0, tmp_path), views)
-    # The masks of the submitted solution reach 0.726 on these views.
+    # The reference masks reach 0.726 on these views.
     assert refined > 0.726

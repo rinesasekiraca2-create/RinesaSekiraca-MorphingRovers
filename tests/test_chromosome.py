@@ -7,6 +7,8 @@ import torch
 from morphing_rovers.chromosome import (
     CHROMOSOME_SIZE,
     MASKS_SHAPE,
+    SWITCH_BIAS,
+    SWITCH_WEIGHTS,
     WIRED_GENES,
     always_switch,
     assemble,
@@ -46,10 +48,15 @@ def test_always_switch_sets_the_mode_switch_output(udp):
     np.testing.assert_array_equal(clip_to_bounds(always_switch(udp.example())), always_switch(udp.example()))
 
 
-def test_always_switch_keeps_the_fitness_of_a_switching_rover(udp, artifacts):
-    # This chromosome switched with a bias of 10000, out of the [-100, 100] bounds.
-    chromosome = load_chromosome(artifacts / "chromosomes" / "chromosome_2.0469.npy")
-    assert udp.fitness(always_switch(chromosome), [0, 19])[0] == pytest.approx((2.066461 + 1.064306) / 2, abs=1e-5)
+def test_always_switch_keeps_the_fitness_of_a_switching_rover(udp, solution):
+    # The last hidden layer of the best chromosome is bounded in [-1, 1] (hard tanh), so with small switch weights
+    # and the largest bias the switch command is always positive: the rover already switches whenever it can.
+    chromosome = np.array(solution, dtype=np.float64)
+    chromosome[SWITCH_WEIGHTS] *= 1e-3
+    chromosome[SWITCH_BIAS] = FLOAT_MAX
+    assert np.abs(chromosome[SWITCH_WEIGHTS]).sum() < FLOAT_MAX
+    assert udp.fitness(always_switch(chromosome), [0, 19])[0] == pytest.approx(udp.fitness(chromosome, [0, 19])[0],
+                                                                             abs=1e-5)
 
 
 def test_wired_network_is_valid_and_steers_exactly_like_the_expert(solution):

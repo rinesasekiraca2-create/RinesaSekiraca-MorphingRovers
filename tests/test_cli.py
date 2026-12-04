@@ -49,10 +49,12 @@ def test_unknown_steering(tmp_path, artifacts):
         main(["run", *tiny_run_overrides(tmp_path, artifacts), "-s", "steering=magic"])
 
 
-def test_evaluate(artifacts, capsys):
-    main(["evaluate", str(artifacts / "chromosomes" / "chromosome_2.0211.npy"), "--scenarios", "0"])
+def test_evaluate(udp, solution, solution_path, capsys):
+    expected = f"{udp.fitness(solution, [0])[0]:.3f}"
+    capsys.readouterr()
+    main(["evaluate", str(solution_path), "--scenarios", "0"])
     out = capsys.readouterr().out
-    assert "2.088" in out and "Avg. fitness: 2.088" in out
+    assert f"Avg. fitness: {expected}" in out
 
 
 def test_submit(tmp_path, solution):

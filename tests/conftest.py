@@ -19,6 +19,11 @@ def udp() -> morphing_rover_UDP:
 
 
 @pytest.fixture(scope="session")
-def solution(artifacts) -> np.ndarray:
-    """Submitted solution (fitness 2.0211)."""
-    return load_chromosome(artifacts / "chromosomes" / "chromosome_2.0211.npy")
+def solution_path(artifacts) -> Path:
+    """Best chromosome of the project, seed 16 run on Kaggle (fitness 1.6694)."""
+    return artifacts / "seed-16" / "best_chromosome.npy"
+
+
+@pytest.fixture(scope="session")
+def solution(solution_path) -> np.ndarray:
+    return load_chromosome(solution_path)

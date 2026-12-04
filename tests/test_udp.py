@@ -17,11 +17,10 @@ from morphing_rovers.udp import (
     velocity_function,
 )
 
-# Per-scenario fitness computed with the original code (NumPy 1.26).
-LEGACY_SCENARIO_FITNESS = {
-    "solution": {0: 2.088061, 16: 3.053908, 19: 1.729497, 29: 2.336026},
-    "example": {0: 4.86532, 14: 18.061377, 19: 36.645378},
-}
+# Per-scenario fitness of the example chromosome of the challenge, computed with the original code (NumPy 1.26).
+LEGACY_SCENARIO_FITNESS = {0: 4.86532, 14: 18.061377, 19: 36.645378}
+# Fitness of the best chromosome (seed 16) over the 30 scenarios, as reported by its Kaggle run (4 decimals).
+SEED_16_FITNESS = 1.6694
 
 
 def test_problem_dimensions(udp):
@@ -38,18 +37,24 @@ def test_velocity_function():
     assert 0 < velocity_function(torch.randn(11, 11), view).item() < 1
 
 
+def test_best_chromosome_is_within_the_bounds_of_the_challenge(solution):
+    lower, upper = get_bounds()
+    assert solution.shape == (CHROMOSOME_SIZE,)
+    assert np.all(solution >= lower) and np.all(solution <= upper)
+    assert np.all(solution[-7:] == np.round(solution[-7:]))
+
+
 def test_rover_chromosome_round_trip(solution):
     np.testing.assert_allclose(Rover(solution).chromosome, solution, rtol=1e-6)
 
 
-@pytest.mark.parametrize(("name", "scenario"), [(n, s) for n, d in LEGACY_SCENARIO_FITNESS.items() for s in d])
-def test_scenario_fitness_matches_legacy(udp, solution, name, scenario):
-    chromosome = solution if name == "solution" else udp.example()
-    assert udp.fitness(chromosome, [scenario])[0] == pytest.approx(LEGACY_SCENARIO_FITNESS[name][scenario], abs=1e-5)
+@pytest.mark.parametrize("scenario", LEGACY_SCENARIO_FITNESS)
+def test_scenario_fitness_matches_legacy(udp, scenario):
+    assert udp.fitness(udp.example(), [scenario])[0] == pytest.approx(LEGACY_SCENARIO_FITNESS[scenario], abs=1e-5)
 
 
 def test_fitness_of_subset_is_mean_of_scenarios(udp, solution):
-    expected = np.mean([LEGACY_SCENARIO_FITNESS["solution"][s] for s in (0, 19)])
+    expected = np.mean([udp.fitness(solution, [s])[0] for s in (0, 19)])
     assert udp.fitness(solution, [0, 19])[0] == pytest.approx(expected, abs=1e-5)
 
 
@@ -73,12 +78,11 @@ def test_on_step_hook_sees_every_step_before_the_update(udp, solution):
 def test_pretty_marks_skipped_scenarios(udp, solution, capsys):
     (fitness,), record = udp.pretty(solution, [0])
     table = capsys.readouterr().out
-    assert fitness == pytest.approx(LEGACY_SCENARIO_FITNESS["solution"][0], abs=1e-5)
+    assert fitness == pytest.approx(udp.fitness(solution, [0])[0], abs=1e-5)
     assert record[0][0]["fitness"] and not record[0][1]["fitness"]
-    assert "2.088" in table and " - " in table
+    assert f"{fitness:.3f}" in table and " - " in table
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize(("name", "fitness"), [("chromosome_2.0211.npy", 2.0211047), ("chromosome_2.0469.npy", 2.0469164)])
-def test_full_fitness_of_trained_chromosomes(udp, artifacts, name, fitness):
-    assert udp.fitness(load_chromosome(artifacts / "chromosomes" / name))[0] == pytest.approx(fitness, abs=1e-5)
+def test_full_fitness_of_the_best_chromosome(udp, solution_path):
+    assert udp.fitness(load_chromosome(solution_path))[0] == pytest.approx(SEED_16_FITNESS, abs=1e-4)
